@@ -1,11 +1,24 @@
-# Model selection and spatial prediction
+# Flood probability grids and model selection
 
-The tabular experiments compare classifiers and regression models with cross-validation. A separate mini-cube project uses xarray to organize spatial data and explores model search. The archived versions represent different stages of development.
+The flood prediction project combines a coarse score on an ERA5 grid with finer spatial prediction. The archived notebooks cover preparation and modelling experiments. The audit below compares two intermediate runs without loading the training corpus.
+
+## Comparing spatial predictions · December 2025 runs
+
+I compared two stage-one score files across **74 time steps × 45 latitudes × 57 longitudes**. At a 0.5 threshold the two runs disagreed on **40.90% of 189,810 grid cells**. Their mean absolute probability difference was 0.4103. This measures sensitivity to the choice of run. Ranking the models requires aligned reference labels.
+
+The original outputs are private. The public test builds small synthetic NetCDF files in a temporary directory, including a shifted latitude and an invalid probability.
+
+```bash
+python -m pip install numpy scipy
+python -m unittest discover -s final-project -p test_scores.py
+```
+
+With two authorized files, run `python final-project/audit_scores.py first.nc second.nc --threshold 0.5`. Each must contain a finite `M1_score_ERA5` probability array in time, latitude, longitude order. Coordinates, units and calendars must match. A failed alignment check stops the comparison.
 
 ## What’s inside
 - **Scikit-learn fundamentals** — end-to-end classification (kNN / GaussianNB / GridSearchCV with PCA), regression, and model-evaluation pipelines (precision/recall/F1, ROC, PR curves, confusion matrices).
 - **Optimization & regularization from scratch** — gradient descent, coding-your-own Lasso, SVM, and lecture demos showing how coefficient magnitude collapses as `lambda` grows.
-- **Final project (in-progress)** — a mini-cube forecasting / classification pipeline: data preparation, two baseline models (`version0/`), and a later data-processing + evaluation iteration (`latest/`). Uses `deap` for an evolutionary model search and `xarray` for labelled mini-cubes.
+- **Flood prediction archive** — a mini-cube forecasting / classification pipeline: data preparation, two baseline models (`version0/`), and a later data-processing + evaluation iteration (`latest/`). Uses `deap` for an evolutionary model search and `xarray` for labelled mini-cubes.
 - `src/` in `version0/` contains the reusable model / utils helpers.
 
 ## Quick start
