@@ -2,6 +2,12 @@
 
 The flood prediction project combines a coarse score on an ERA5 grid with finer spatial prediction. The archived notebooks cover preparation and modelling experiments. The audit below compares two intermediate runs without loading the training corpus.
 
+## Archived flood workflow
+
+Start Jupyter at the repository root or in `final-project/version0`. Set `FLOOD_RAW_DIR` to an authorized directory of extracted NetCDF files and `FLOOD_OUTPUT_DIR` to a separate writable workspace. The preparation notebook checks all five required inputs before opening them. No automatic download is attempted. Use a fresh output directory to avoid replacing derived arrays.
+
+The first-stage classifier learns median imputation inside its training pipeline. The checkpoint stores the fitted pipeline only. Recreate the dataset wrapper with matching features before loading a trusted local checkpoint. The synthetic fit and checkpoint test runs via `python -m unittest discover -s final-project/version0 -p test_checkpoint.py`. Full training and second-stage prediction have separate data and compute requirements.
+
 ## Comparing spatial predictions · December 2025 runs
 
 I compared two stage-one score files across **74 time steps × 45 latitudes × 57 longitudes**. At a 0.5 threshold the two runs disagreed on **40.90% of 189,810 grid cells**. Their mean absolute probability difference was 0.4103. This measures sensitivity to the choice of run. Ranking the models requires aligned reference labels.

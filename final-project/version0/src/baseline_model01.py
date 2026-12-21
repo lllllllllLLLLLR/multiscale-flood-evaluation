@@ -2,6 +2,8 @@ import xarray as xr
 from deap import base, creator, tools, algorithms
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier
+from sklearn.impute import SimpleImputer
+from sklearn.pipeline import make_pipeline
 from sklearn.metrics import roc_curve, roc_auc_score, balanced_accuracy_score, precision_recall_curve, average_precision_score, brier_score_loss, accuracy_score, f1_score, precision_score, recall_score
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -332,7 +334,9 @@ class BaseLineModel:
             class_weight='balanced' 
         )        
 
-        if (~is_GA) or (~self.is_cross_val):
+        # Learn medians independently inside each cross-validation fold.
+        model = make_pipeline(SimpleImputer(strategy="median", keep_empty_features=True), model)
+        if not is_GA or not self.is_cross_val:
             model.fit(temp_data['train']['X'], temp_data['train']['y'])
         if self.is_cross_val:
             scores = cross_val_score(model, temp_data['train']['X'], temp_data['train']['y'], cv=5, scoring=self.eval_metric_GA, n_jobs=-1)
@@ -341,16 +345,16 @@ class BaseLineModel:
             if self.eval_metric_GA == "average_precision":
                 #fpr, tpr, thresholds = precision_recall_curve(y, y_pred_proba_test)
                 scores =  average_precision_score(temp_data['val']['y'], y_pred_proba_val)
-            elif self.eval_metric_GA == "auc_roc":
+            elif self.eval_metric_GA in ("auc_roc", "roc_auc"):
                 scores = roc_auc_score(temp_data['val']['y'], y_pred_proba_val)
 
 
         # keep the model and the data if needed (sometime we just want to know the AUC without saving the model)
-        if ~is_GA:
+        if not is_GA:
             self.save_temp_data_to_PV(temp_data,model)
 
         return (model, 
-                scores.mean())
+                float(np.mean(scores)))
 
 
     def save_temp_data_to_PV(self,temp_data,model):
@@ -428,7 +432,7 @@ class BaseLineModel:
     def print_feature_importance(self):
         """Prints the importance of each selected feature in the model.
         """
-        importances = self.model.feature_importances_
+        importances = self.model.steps[-1][1].feature_importances_
         feature_importances = zip(self.selected_features, importances)
         sorted_feature_importances = sorted(feature_importances, key=lambda x: x[1], reverse=True)
 
@@ -1145,27 +1149,29 @@ class BaseLineModel:
         if name == "":
             name = self.obj_name
 
-        with open(self.obj_name+'.pkl', 'wb') as file: 
-            pickle.dump(self, file)
+        # Persist only the fitted pipeline. Open xarray objects contain locks.
+        from pathlib import Path
+        from tempfile import NamedTemporaryFile
+        target = Path(str(name) + ".pkl")
+        if not hasattr(self, "model"):
+            raise RuntimeError("Fit a model before saving")
+        with NamedTemporaryFile(dir=target.parent, delete=False) as handle:
+            tmp = Path(handle.name)
+            try:
+                pickle.dump({"version": 1, "pipeline": self.model}, handle)
+            except Exception:
+                tmp.unlink(missing_ok=True)
+                raise
+        tmp.replace(target)
 
-
-
-    def load_from_disk(self, 
-                       name:str)->object:
-        """ Load the model from disk
-
-        Args:
-            name (str): Name of the model.
-
-        Returns:
-            object: model
-        """
-        with open(name+'.pkl', 'rb') as file:  
-            loaded = pickle.load(file)
-
-        self = loaded
-
-        return loaded
+    def load_from_disk(self, name):
+        """Restore a trusted, locally created pipeline into an initialized dataset wrapper."""
+        with open(str(name) + ".pkl", "rb") as stream:
+            state = pickle.load(stream)
+        if not isinstance(state, dict) or state.get("version") != 1:
+            raise ValueError("Expected a version 1 pipeline checkpoint")
+        self.model = state["pipeline"]
+        return self
 
     def GA_optimisation(self, 
                         ngen:int = 40, 
