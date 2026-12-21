@@ -1,6 +1,16 @@
-# Flood probability grids and model selection
+# Multiscale Flood Probability Evaluation
 
 The flood prediction project combines a coarse score on an ERA5 grid with finer spatial prediction. The archived notebooks cover preparation and modelling experiments. The audit below compares two intermediate runs without loading the training corpus.
+
+[Inspect the grid checks](final-project/audit_scores.py) · [Project index](https://github.com/lllllllllLLLLLR/lllllllllLLLLLR#projects-by-research-area) · December 2025 prediction runs · Nov – Dec 2025 source files · GitHub, Oct 2026
+
+![Spatial comparison → Align grids → Mask invalid cells → Threshold at 0.5 → Compare labels](docs/figures/method.svg)
+
+## What to check
+
+At a threshold of 0.5 the two historical grids disagreed on about 40.90% of valid comparisons. To measure errors, align both predictions with observed labels over the same time window.
+
+Run `python -m unittest discover -s final-project -p test_scores.py` with SciPy and NumPy for a synthetic grid check.
 
 ## Archived flood workflow
 
